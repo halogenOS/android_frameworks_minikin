@@ -206,6 +206,37 @@ std::optional<std::string> FontFileParser::getPostScriptName() const {
     return out;
 }
 
+std::optional<std::string> FontFileParser::getFamilyName() const {
+    if (!mFace) return std::optional<std::string>();
+
+    // Prefer the typographic (preferred) family name, ID 16, which groups all weights and
+    // styles of a type family under one name (e.g. "Lato"). Fall back to the legacy font
+    // family name, ID 1, which on multi-weight families may instead carry a per-style name
+    // (e.g. "Lato Light"). Used as the clustering key for user-installed font variants.
+    const hb_ot_name_id_t nameIds[] = {HB_OT_NAME_ID_TYPOGRAPHIC_FAMILY,
+                                       HB_OT_NAME_ID_FONT_FAMILY};
+
+    for (hb_ot_name_id_t nameId : nameIds) {
+        unsigned int size = hb_ot_name_get_utf8(mFace.get(), nameId, HB_LANGUAGE_INVALID, nullptr,
+                                                nullptr);
+        if (size == 0) {  // not found.
+            continue;
+        }
+
+        size += 1;  // for the terminating NUL hb_ot_name_get_utf8 writes.
+        std::vector<char> buf(size);
+        unsigned int copied = size;
+        hb_ot_name_get_utf8(mFace.get(), nameId, HB_LANGUAGE_INVALID, &copied, buf.data());
+
+        std::string out(buf.data(), copied);
+        if (!out.empty()) {
+            return out;
+        }
+    }
+
+    return std::optional<std::string>();
+}
+
 std::optional<bool> FontFileParser::isPostScriptType1Font() const {
     if (!mFace) return std::optional<bool>();
 

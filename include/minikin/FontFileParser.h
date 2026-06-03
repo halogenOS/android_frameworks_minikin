@@ -36,6 +36,7 @@ public:
 
     std::optional<uint32_t> getFontRevision() const;
     std::optional<std::string> getPostScriptName() const;
+    std::optional<std::string> getFamilyName() const;
     std::optional<bool> isPostScriptType1Font() const;
 
 protected:  // protected for testing purposes.
