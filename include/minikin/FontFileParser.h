@@ -17,12 +17,19 @@
 #ifndef MINIKIN_FONT_FILE_PARSER_H
 #define MINIKIN_FONT_FILE_PARSER_H
 
+#include "minikin/FontVariation.h"
 #include "minikin/HbUtils.h"
 
 #include <optional>
 #include <string>
 
 namespace minikin {
+
+// The x-height and cap height of a font in ems, each absent when the font gives none.
+struct OpticalMetrics {
+    std::optional<float> xHeight;
+    std::optional<float> capHeight;
+};
 
 // FontFileParser provides various parser logic for OpenType font file.
 class FontFileParser {
@@ -38,6 +45,11 @@ public:
     std::optional<std::string> getPostScriptName() const;
     std::optional<std::string> getFamilyName() const;
     std::optional<bool> isPostScriptType1Font() const;
+
+    // Returns the optical metrics of the font at the variation axes, read from the OS/2 table
+    // with the MVAR deltas of the axes, or from the outlines of 'x' and 'H' where the table gives
+    // none.
+    OpticalMetrics getOpticalMetrics(const VariationSettings& axes = VariationSettings()) const;
 
 protected:  // protected for testing purposes.
     static bool analyzeFontRevision(const uint8_t* head_data, size_t head_size, uint32_t* out);

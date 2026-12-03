@@ -393,8 +393,10 @@ LayoutPiece::LayoutPiece(const U16StringPiece& textBuf, const Range& range, bool
         }
         ScriptExtentCache& scriptExtentCache = ctx->scriptExtentCache[typeface.get()];
 
-        hb_font_set_ppem(hbFont.get(), size * scaleX, size);
-        hb_font_set_scale(hbFont.get(), HBFloatToFixed(size * scaleX), HBFloatToFixed(size));
+        const double scaledSize = size * typeface->GetSizeScale();
+        hb_font_set_ppem(hbFont.get(), scaledSize * scaleX, scaledSize);
+        hb_font_set_scale(hbFont.get(), HBFloatToFixed(scaledSize * scaleX),
+                          HBFloatToFixed(scaledSize));
 
         // TODO: if there are multiple scripts within a font in an RTL run,
         // we need to reorder those runs. This is unlikely with our current

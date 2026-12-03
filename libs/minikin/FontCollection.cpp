@@ -137,7 +137,7 @@ void extentFontMetrics(const HbFontUniquePtr& hbFont, const MinikinFont& font,
         return;
     }
 
-    float fontSize = paint.size;
+    float fontSize = paint.size * font.GetSizeScale();
     float scaleX = paint.scaleX;
 
     hb_font_set_ppem(hbFont.get(), fontSize * scaleX, fontSize);

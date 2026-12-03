@@ -71,6 +71,9 @@ public:
 
     virtual const VariationSettings& GetAxes() const = 0;
 
+    // The factor by which this font scales the text size of every paint it draws with.
+    virtual float GetSizeScale() const { return 1.0f; }
+
     virtual std::shared_ptr<MinikinFont> createFontWithVariation(const VariationSettings&) const {
         return nullptr;
     }

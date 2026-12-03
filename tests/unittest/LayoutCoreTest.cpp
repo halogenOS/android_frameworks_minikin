@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 
 #include "FontTestUtils.h"
+#include "FreeTypeMinikinFontForTest.h"
 #include "LayoutContext.h"
 #include "UnicodeUtils.h"
 #include "minikin/FontCollection.h"
@@ -76,6 +77,13 @@ static std::shared_ptr<FontCollection> makeFontCollection(
         families.push_back(buildFontFamily(fontPath));
     }
     return FontCollection::create(families);
+}
+
+static std::shared_ptr<FontFamily> buildScaledFontFamily(const std::string& fontFile,
+                                                         float sizeScale) {
+    auto font = std::make_shared<FreeTypeMinikinFontForTest>(getTestFontPath(fontFile), 0,
+                                                             VariationSettings(), sizeScale);
+    return FontFamily::create({Font::Builder(font).build()});
 }
 
 TEST(LayoutPieceTest, doLayoutTest) {
@@ -183,6 +191,36 @@ TEST(LayoutPieceTest, doLayoutTest_MultiFont) {
         EXPECT_EQ(10.0f, layout.advances()[1]);
         EXPECT_EQ(30.0f, layout.advance());
     }
+}
+
+TEST(LayoutPieceTest, doLayoutTest_SizeScale) {
+    // See doLayoutTest for the details of LayoutTestFont.ttf
+    auto fc = FontCollection::create({buildScaledFontFamily("LayoutTestFont.ttf", 1.5f)});
+    auto layout = buildLayout("II", fc);
+    EXPECT_EQ(2u, layout.glyphCount());
+    EXPECT_EQ(Point(0, 0), layout.pointAt(0));
+    EXPECT_EQ(Point(15.0f, 0), layout.pointAt(1));
+    EXPECT_EQ(MinikinExtent(-150.0f, 30.0f), layout.extent());
+    EXPECT_EQ(2u, layout.advances().size());
+    EXPECT_EQ(15.0f, layout.advances()[0]);
+    EXPECT_EQ(15.0f, layout.advances()[1]);
+    EXPECT_EQ(30.0f, layout.advance());
+}
+
+TEST(LayoutPieceTest, doLayoutTest_SizeScaleLeavesFallbackFontsUnscaled) {
+    // See doLayoutTest_MultiFont for the details of LayoutTestFont.ttf and Hiragana.ttf
+    auto fc = FontCollection::create(
+            {buildScaledFontFamily("LayoutTestFont.ttf", 1.5f), buildFontFamily("Hiragana.ttf")});
+    auto layout = buildLayout("I\u3042", fc);
+    EXPECT_EQ(2u, layout.glyphCount());
+    EXPECT_EQ(Point(0, 0), layout.pointAt(0));
+    EXPECT_EQ(Point(15.0f, 0), layout.pointAt(1));
+    EXPECT_EQ(MinikinExtent(-160.0f, 40.0f), layout.extent());
+    EXPECT_EQ(2u, layout.fonts().size());
+    EXPECT_EQ(2u, layout.advances().size());
+    EXPECT_EQ(15.0f, layout.advances()[0]);
+    EXPECT_EQ(20.0f, layout.advances()[1]);
+    EXPECT_EQ(35.0f, layout.advance());
 }
 
 TEST(LayoutPieceTest, doLayoutTest_Ligature) {
@@ -428,6 +466,30 @@ TEST_WITH_FLAGS(LayoutExtentTest, VerticalLayoutBaseTable,
         auto layout = buildLayout("a", paint);
         EXPECT_EQ(-100, layout.extent().ascent);
         EXPECT_EQ(40, layout.extent().descent);
+    }
+}
+
+TEST_WITH_FLAGS(LayoutExtentTest, VerticalLayoutBaseTableWithSizeScale,
+                REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(com::android::text::flags,
+                                                    language_specific_extent))) {
+    auto fc = FontCollection::create({buildScaledFontFamily("BaseTableFont.ttf", 2.0f)});
+    MinikinPaint paint(fc);
+    paint.size = 100.0f;
+
+    // Vertical metrics from hhea table for Latin script
+    {
+        paint.localeListId = registerLocaleList("en-US");
+        auto layout = buildLayout("a", paint);
+        EXPECT_EQ(-160, layout.extent().ascent);
+        EXPECT_EQ(40, layout.extent().descent);
+    }
+
+    // Vertical metrics from BASE table for Vietnamese script
+    {
+        paint.localeListId = registerLocaleList("vi-VI");
+        auto layout = buildLayout("a", paint);
+        EXPECT_EQ(-200, layout.extent().ascent);
+        EXPECT_EQ(80, layout.extent().descent);
     }
 }
 

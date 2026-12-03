@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 
 #include "FontTestUtils.h"
+#include "FontVariationTestUtils.h"
 #include "FreeTypeMinikinFontForTest.h"
 #include "PathUtils.h"
 
@@ -126,6 +127,59 @@ TEST(FontFileParserTest, parseFontForPSName) {
     auto psName = parser.getPostScriptName();
     EXPECT_TRUE(psName.has_value());
     EXPECT_EQ("SampleFont-Regular", psName.value());
+}
+
+static OpticalMetrics getOpticalMetrics(const std::string& fontFile,
+                                        const VariationSettings& axes = VariationSettings()) {
+    auto minikinFont = std::make_shared<FreeTypeMinikinFontForTest>(getTestFontPath(fontFile));
+    return FontFileParser(minikinFont->GetFontData(), minikinFont->GetFontSize(), 0)
+            .getOpticalMetrics(axes);
+}
+
+TEST(FontFileParserTest, opticalMetricsFromOs2Table) {
+    // Regular.ttf: unitsPerEm 1000, OS/2 sxHeight 500 and sCapHeight 700.
+    OpticalMetrics metrics = getOpticalMetrics("Regular.ttf");
+    ASSERT_TRUE(metrics.xHeight.has_value());
+    ASSERT_TRUE(metrics.capHeight.has_value());
+    EXPECT_FLOAT_EQ(0.5f, metrics.xHeight.value());
+    EXPECT_FLOAT_EQ(0.7f, metrics.capHeight.value());
+}
+
+TEST(FontFileParserTest, opticalMetricsFromOutlinesWithoutOs2Heights) {
+    // OutlineXHeight.ttf: unitsPerEm 1000, OS/2 version 1 without heights, 'x' 480 units high and
+    // no 'H'.
+    OpticalMetrics metrics = getOpticalMetrics("OutlineXHeight.ttf");
+    ASSERT_TRUE(metrics.xHeight.has_value());
+    EXPECT_FLOAT_EQ(0.48f, metrics.xHeight.value());
+    EXPECT_FALSE(metrics.capHeight.has_value());
+}
+
+TEST(FontFileParserTest, opticalMetricsFollowVariationAxes) {
+    // MvarMetrics.ttf: unitsPerEm 1000, wght from 100 to 900 with default 400, OS/2 sxHeight 500
+    // and sCapHeight 700, MVAR adding 100 to xhgt and 50 to cpht from wght 400 to wght 900.
+    struct Case {
+        std::string axes;
+        float xHeight;
+        float capHeight;
+    };
+    for (const Case& c : {Case{"", 0.5f, 0.7f}, Case{"'wght' 400", 0.5f, 0.7f},
+                          Case{"'wght' 650", 0.55f, 0.725f}, Case{"'wght' 900", 0.6f, 0.75f}}) {
+        SCOPED_TRACE(c.axes);
+        OpticalMetrics metrics =
+                getOpticalMetrics("MvarMetrics.ttf", parseVariationSettings(c.axes));
+        ASSERT_TRUE(metrics.xHeight.has_value());
+        ASSERT_TRUE(metrics.capHeight.has_value());
+        EXPECT_FLOAT_EQ(c.xHeight, metrics.xHeight.value());
+        EXPECT_FLOAT_EQ(c.capHeight, metrics.capHeight.value());
+    }
+}
+
+TEST(FontFileParserTest, opticalMetricsIgnoreAxesTheFontLacks) {
+    OpticalMetrics metrics = getOpticalMetrics("Regular.ttf", parseVariationSettings("'wght' 700"));
+    ASSERT_TRUE(metrics.xHeight.has_value());
+    ASSERT_TRUE(metrics.capHeight.has_value());
+    EXPECT_FLOAT_EQ(0.5f, metrics.xHeight.value());
+    EXPECT_FLOAT_EQ(0.7f, metrics.capHeight.value());
 }
 
 }  // namespace

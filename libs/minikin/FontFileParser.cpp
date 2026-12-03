@@ -116,6 +116,21 @@ bool isPostScriptNameAllowedChar(char c) {
     return true;
 }
 
+std::optional<float> readOpticalMetric(hb_font_t* font, unsigned int upem, hb_ot_metrics_tag_t tag,
+                                       hb_codepoint_t codepoint) {
+    hb_position_t position = 0;
+    if (!hb_ot_metrics_get_position(font, tag, &position) || position <= 0) {
+        hb_codepoint_t glyph = 0;
+        hb_glyph_extents_t extents = {};
+        if (!hb_font_get_nominal_glyph(font, codepoint, &glyph) ||
+            !hb_font_get_glyph_extents(font, glyph, &extents) || extents.y_bearing <= 0) {
+            return std::nullopt;
+        }
+        position = extents.y_bearing;
+    }
+    return static_cast<float>(position) / static_cast<float>(upem);
+}
+
 }  // namespace
 
 // static
@@ -243,6 +258,28 @@ std::optional<bool> FontFileParser::isPostScriptType1Font() const {
     HbBlob cffTable(mFace, MakeTag('C', 'F', 'F', ' '));
     HbBlob cff2Table(mFace, MakeTag('C', 'F', 'F', '2'));
     return cffTable || cff2Table;
+}
+
+OpticalMetrics FontFileParser::getOpticalMetrics(const VariationSettings& axes) const {
+    if (!mFace) return OpticalMetrics();
+
+    const unsigned int upem = hb_face_get_upem(mFace.get());
+    if (upem == 0) return OpticalMetrics();
+
+    HbFontUniquePtr font(hb_font_create(mFace.get()));
+    hb_ot_font_set_funcs(font.get());
+    hb_font_set_scale(font.get(), upem, upem);
+    std::vector<hb_variation_t> variations;
+    variations.reserve(axes.size());
+    for (const FontVariation& axis : axes) {
+        variations.push_back({axis.axisTag, axis.value});
+    }
+    hb_font_set_variations(font.get(), variations.data(), variations.size());
+
+    return OpticalMetrics{
+            .xHeight = readOpticalMetric(font.get(), upem, HB_OT_METRICS_TAG_X_HEIGHT, 'x'),
+            .capHeight = readOpticalMetric(font.get(), upem, HB_OT_METRICS_TAG_CAP_HEIGHT, 'H'),
+    };
 }
 
 }  // namespace minikin

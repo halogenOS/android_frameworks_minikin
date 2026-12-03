@@ -58,8 +58,9 @@ void loadGlyphOrDie(uint32_t glyphId, float size, FT_Face face) {
 }  // namespace
 
 FreeTypeMinikinFontForTest::FreeTypeMinikinFontForTest(const std::string& font_path, int index,
-                                                       const VariationSettings& axes)
-        : mFontPath(font_path), mFontIndex(index), mAxes(axes) {
+                                                       const VariationSettings& axes,
+                                                       float sizeScale)
+        : mFontPath(font_path), mFontIndex(index), mAxes(axes), mSizeScale(sizeScale) {
     int fd = open(font_path.c_str(), O_RDONLY);
     LOG_ALWAYS_FATAL_IF(fd == -1, "Open failed: %s", font_path.c_str());
     struct stat st = {};
@@ -86,14 +87,14 @@ FreeTypeMinikinFontForTest::~FreeTypeMinikinFontForTest() {
 
 float FreeTypeMinikinFontForTest::GetHorizontalAdvance(uint32_t glyphId, const MinikinPaint& paint,
                                                        const FontFakery& /* fakery */) const {
-    loadGlyphOrDie(glyphId, paint.size, mFtFace);
+    loadGlyphOrDie(glyphId, paint.size * mSizeScale, mFtFace);
     return FTPosToFloat(mFtFace->glyph->advance.x);
 }
 
 void FreeTypeMinikinFontForTest::GetBounds(MinikinRect* bounds, uint32_t glyphId,
                                            const MinikinPaint& paint,
                                            const FontFakery& /* fakery */) const {
-    loadGlyphOrDie(glyphId, paint.size, mFtFace);
+    loadGlyphOrDie(glyphId, paint.size * mSizeScale, mFtFace);
 
     FT_BBox bbox;
     FT_Outline_Get_CBox(&mFtFace->glyph->outline, &bbox);
@@ -107,8 +108,9 @@ void FreeTypeMinikinFontForTest::GetBounds(MinikinRect* bounds, uint32_t glyphId
 void FreeTypeMinikinFontForTest::GetFontExtent(MinikinExtent* extent, const MinikinPaint& paint,
                                                const FontFakery& /* fakery */) const {
     float upem = mFtFace->units_per_EM;
-    extent->ascent = -static_cast<float>(mFtFace->ascender) * paint.size / upem;
-    extent->descent = -static_cast<float>(mFtFace->descender) * paint.size / upem;
+    float size = paint.size * mSizeScale;
+    extent->ascent = -static_cast<float>(mFtFace->ascender) * size / upem;
+    extent->descent = -static_cast<float>(mFtFace->descender) * size / upem;
 }
 
 FreeTypeMinikinFontForTestFactory::FreeTypeMinikinFontForTestFactory() : MinikinFontFactory() {
@@ -136,7 +138,7 @@ void FreeTypeMinikinFontForTestFactory::skip(BufferReader* reader) const {
 
 std::shared_ptr<MinikinFont> FreeTypeMinikinFontForTest::createFontWithVariation(
         const VariationSettings& axes) const {
-    return std::make_shared<FreeTypeMinikinFontForTest>(mFontPath, mFontIndex, axes);
+    return std::make_shared<FreeTypeMinikinFontForTest>(mFontPath, mFontIndex, axes, mSizeScale);
 }
 
 }  // namespace minikin

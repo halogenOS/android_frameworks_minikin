@@ -403,4 +403,33 @@ TEST_WITH_FLAGS(FontCollectionTest, getReferenceExtentForLocale_withBASETable,
     }
 }
 
+TEST_WITH_FLAGS(FontCollectionTest, getReferenceExtentForLocale_withBASETableAndSizeScale,
+                REQUIRES_FLAGS_ENABLED(ACONFIG_FLAG(com::android::text::flags,
+                                                    language_specific_extent))) {
+    auto minikinFont = std::make_shared<FreeTypeMinikinFontForTest>(
+            getTestFontPath("BaseTableFont.ttf"), 0, VariationSettings(), 2.0f);
+    auto font = Font::Builder(minikinFont).build();
+    auto family = FontFamily::create({font});
+    auto fc = FontCollection::create({family});
+
+    MinikinPaint paint(fc);
+    paint.size = 100;
+
+    // Vertical metrics from hhea table for Latin script
+    {
+        paint.localeListId = registerLocaleList("en-US");
+        auto extent = fc->getReferenceExtentForLocale(paint);
+        EXPECT_EQ(-160, extent.ascent);
+        EXPECT_EQ(40, extent.descent);
+    }
+
+    // Vertical metrics from BASE table for Vietnamese script
+    {
+        paint.localeListId = registerLocaleList("vi-VI");
+        auto extent = fc->getReferenceExtentForLocale(paint);
+        EXPECT_EQ(-200, extent.ascent);
+        EXPECT_EQ(80, extent.descent);
+    }
+}
+
 }  // namespace minikin

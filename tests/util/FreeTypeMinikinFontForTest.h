@@ -34,7 +34,10 @@ namespace minikin {
 class FreeTypeMinikinFontForTest : public MinikinFont {
 public:
     FreeTypeMinikinFontForTest(const std::string& font_path, int index,
-                               const VariationSettings& axes);
+                               const VariationSettings& axes, float sizeScale);
+    FreeTypeMinikinFontForTest(const std::string& font_path, int index,
+                               const VariationSettings& axes)
+            : FreeTypeMinikinFontForTest(font_path, index, axes, 1.0f) {}
     FreeTypeMinikinFontForTest(const std::string& font_path, int index)
             : FreeTypeMinikinFontForTest(font_path, index, VariationSettings()) {}
     FreeTypeMinikinFontForTest(const std::string& font_path)
@@ -54,6 +57,7 @@ public:
     size_t GetFontSize() const { return mFontSize; }
     int GetFontIndex() const { return mFontIndex; }
     const VariationSettings& GetAxes() const { return mAxes; }
+    float GetSizeScale() const override { return mSizeScale; }
     std::shared_ptr<MinikinFont> createFontWithVariation(const VariationSettings&) const;
 
 private:
@@ -62,6 +66,7 @@ private:
     void* mFontData;
     size_t mFontSize;
     VariationSettings mAxes;
+    const float mSizeScale;
 
     FT_Library mFtLibrary;
     FT_Face mFtFace;
